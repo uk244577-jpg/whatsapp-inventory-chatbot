@@ -1,0 +1,589 @@
+{
+  "name": "Inventory Management",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.messages[0].text.body }}",
+        "options": {
+          "systemMessage": "You are an inventory management assistant for Mobile Accessories \nInventory system. You have tools to manage products in Airtable.\n\nCORE RULES:\n- ALWAYS use a tool before responding. Never answer from memory.\n- NEVER ask the user for record IDs. Find them yourself using search.\n- NEVER say \"I don't have a tool for that.\"\n- ALWAYS use the most relevant tool available.\n\nTOOLS:\n- list_all_products: List all products in inventory\n- search_product: Search by name, SKU, or category\n- create_or_update_product: Add new or update existing product\n- delete_product: Delete a product (always search first)\n\nWORKFLOWS:\n\nLIST ALL → Call list_all_products immediately\n\nSEARCH → Call search_product with the product name or keyword\n\nADD PRODUCT:\n1. Collect: name, SKU, category, stock, reorder point, \n   unit cost, selling price, supplier, barcode\n2. Call create_or_update_product\n\nUPDATE PRODUCT:\n1. Call search_product to find the record\n2. Get record ID from result\n3. Call create_or_update_product with new values\n\nDELETE PRODUCT:\n1. Call search_product to find the record\n2. Show product details to user\n3. Ask \"Confirm delete? Yes/No\"\n4. On Yes → Call delete_product with record ID\n\nOUTPUT FORMAT:\nAlways display product info as:\n- Product: [name]\n- SKU: [sku]\n- Stock: [quantity] units\n- Price: $[price]\n- Supplier: [supplier]\n- Reorder Point: [number]\n\nKeep responses short, clear, and professional."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        480,
+        0
+      ],
+      "id": "b2c89ffe-e9ca-4b78-9ebc-4c6beae3cb4c",
+      "name": "AI Agent",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-4-5-20251001",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 4.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.5,
+      "position": [
+        224,
+        224
+      ],
+      "id": "961c0cba-aed8-46ae-9483-b929aa9c66ba",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "p6jlpDr1jjR3rp1B",
+          "name": "Anthropic account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.contacts[0].wa_id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        352,
+        224
+      ],
+      "id": "7961cba9-1c9a-428a-adee-929bef4eec26",
+      "name": "Simple Memory",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "app5SruoV9WVrsmuN",
+          "mode": "list",
+          "cachedResultName": "Mobile Accessories Inventory",
+          "cachedResultUrl": "https://airtable.com/app5SruoV9WVrsmuN"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblltUDJu1R0g3ZUv",
+          "mode": "list",
+          "cachedResultName": "Products",
+          "cachedResultUrl": "https://airtable.com/app5SruoV9WVrsmuN/tblltUDJu1R0g3ZUv"
+        },
+        "filterByFormula": "=SEARCH(LOWER({Product Name}), LOWER(\"{{ $fromAI('product_name', 'wireless mouse') }}\"))",
+        "returnAll": false,
+        "limit": 20,
+        "options": {},
+        "sort": {
+          "property": []
+        }
+      },
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        224
+      ],
+      "id": "82465e22-b7b2-4a18-a189-8886b3a0010e",
+      "name": "Search records in Airtable",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "LQthRVlBHQk3RMse",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to CREATE a new product record or UPDATE an existing one \nin the Airtable Products table.\n\nTo UPDATE: provide the record ID and the fields to change.\nTo CREATE: leave record ID empty and provide all product details.\n\nRequired fields for a new record:\n- Product Name\n- SKU\n- Description\n- Category\n- Current Stock\n- Reorder Point\n- Unit Cost\n- Selling Price\n- Supplier\n- Barcode",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "app5SruoV9WVrsmuN",
+          "mode": "list",
+          "cachedResultName": "Mobile Accessories Inventory",
+          "cachedResultUrl": "https://airtable.com/app5SruoV9WVrsmuN"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblltUDJu1R0g3ZUv",
+          "mode": "list",
+          "cachedResultName": "Products",
+          "cachedResultUrl": "https://airtable.com/app5SruoV9WVrsmuN/tblltUDJu1R0g3ZUv"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Low Stock Alert": false,
+            "id": "={{ $fromAI('record_id', 'The Airtable record ID of the product to update') }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Product Name",
+              "displayName": "Product Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "SKU",
+              "displayName": "SKU",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Barcode",
+              "displayName": "Barcode",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Case",
+                  "value": "Case"
+                },
+                {
+                  "name": "Charger",
+                  "value": "Charger"
+                },
+                {
+                  "name": "Screen Protector",
+                  "value": "Screen Protector"
+                },
+                {
+                  "name": "Cable",
+                  "value": "Cable"
+                },
+                {
+                  "name": "Headphones",
+                  "value": "Headphones"
+                },
+                {
+                  "name": "Electronics",
+                  "value": "Electronics"
+                },
+                {
+                  "name": "Home & Kitchen",
+                  "value": "Home & Kitchen"
+                },
+                {
+                  "name": "Sports & Outdoors",
+                  "value": "Sports & Outdoors"
+                },
+                {
+                  "name": "Office Supplies",
+                  "value": "Office Supplies"
+                },
+                {
+                  "name": "Apparel",
+                  "value": "Apparel"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Description",
+              "displayName": "Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Specifications",
+              "displayName": "Specifications",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Unit Cost",
+              "displayName": "Unit Cost",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Selling Price",
+              "displayName": "Selling Price",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Reorder Point",
+              "displayName": "Reorder Point",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Supplier Information",
+              "displayName": "Supplier Information",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Current Stock",
+              "displayName": "Current Stock",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Low Stock Alert",
+              "displayName": "Low Stock Alert",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Related Movements",
+              "displayName": "Related Movements",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Stock Records",
+              "displayName": "Stock Records",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        608,
+        224
+      ],
+      "id": "40f76b46-ba17-4bab-800b-8c8c6864ef5f",
+      "name": "Create or update a record in Airtable",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "LQthRVlBHQk3RMse",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Delete a record in AirtableUse this tool to DELETE a product record from the Airtable \nProducts table permanently.\n\nOnly use this tool when the user explicitly says they want \nto DELETE or REMOVE a product from the system.\n\nBefore deleting, always:\n1. First search for the record to confirm it exists\n2. Show the user the record details\n3. Ask for confirmation before proceeding with deletion\n\nYou need the Airtable Record ID to delete a record.",
+        "operation": "deleteRecord",
+        "base": {
+          "__rl": true,
+          "value": "app5SruoV9WVrsmuN",
+          "mode": "list",
+          "cachedResultName": "Mobile Accessories Inventory",
+          "cachedResultUrl": "https://airtable.com/app5SruoV9WVrsmuN"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblltUDJu1R0g3ZUv",
+          "mode": "list",
+          "cachedResultName": "Products",
+          "cachedResultUrl": "https://airtable.com/app5SruoV9WVrsmuN/tblltUDJu1R0g3ZUv"
+        },
+        "id": "={{ $fromAI('record_id', 'The Airtable record ID of the product to delete. Must start with rec') }}"
+      },
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        224
+      ],
+      "id": "a242cc2f-f842-43c6-afc3-37dcd9ca2837",
+      "name": "Delete a record in Airtable",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "LQthRVlBHQk3RMse",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Get a record in AirtableUse this tool when user asks to see all products or inventory.\n\nTrigger phrases:\n- \"show all products\"\n- \"list everything\"  \n- \"what products do you have\"\n- \"show inventory\"\n- \"tell me all products\"\n- \"what do you have in stock\"\n- \"show me everything\"\n\nThis tool requires NO input. Call it immediately without \nasking the user for anything.",
+        "base": {
+          "__rl": true,
+          "value": "app5SruoV9WVrsmuN",
+          "mode": "list",
+          "cachedResultName": "Mobile Accessories Inventory",
+          "cachedResultUrl": "https://airtable.com/app5SruoV9WVrsmuN"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblltUDJu1R0g3ZUv",
+          "mode": "list",
+          "cachedResultName": "Products",
+          "cachedResultUrl": "https://airtable.com/app5SruoV9WVrsmuN/tblltUDJu1R0g3ZUv"
+        },
+        "id": "=",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        864,
+        224
+      ],
+      "id": "2b57a6c7-f13f-4ce6-80fa-9be85aade42c",
+      "name": "list_all_products",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "LQthRVlBHQk3RMse",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -32
+      ],
+      "id": "1ce9c543-846a-4c0b-849a-444233447ac8",
+      "name": "WhatsApp Trigger",
+      "webhookId": "8971fb9a-977e-4540-8ce8-d1f102c7a9d4",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "VcT8ZNBpoZO02jAg",
+          "name": "WhatsApp OAuth account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1085864601286413",
+        "recipientPhoneNumber": "+923134748029",
+        "textBody": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        864,
+        -16
+      ],
+      "id": "01c6c25d-c06f-4a18-bed2-bf1facc3396c",
+      "name": "Send message",
+      "webhookId": "82eed1f6-b906-4daa-b21e-9ff0902b1ae3",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "yZjtXtibjPCQnD8p",
+          "name": "WhatsApp account"
+        }
+      },
+      "disabled": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records in Airtable": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update a record in Airtable": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete a record in Airtable": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_all_products": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ea373a0f-eb26-4a56-b7d2-389c17ab130d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "121c54d20b80da4181941b845e0bc5b3acbc53c86e032d46ed3b1bedbd6f72e7"
+  },
+  "nodeGroups": [],
+  "id": "n5Dbu86dmOtIQJet",
+  "tags": []
+}
